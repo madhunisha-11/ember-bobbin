@@ -43,4 +43,20 @@ export const CONFIG = Object.freeze({
     MAX_SPEED_Y: 68,
     DRIFT_AMPLITUDE: 18,
   },
+
+  // Phase 2: Core gameplay configuration
+  GAMEPLAY: {
+    NODE_RADIUS: 22,
+    NODE_MOVE_SPEED: 340,
+    MAX_TENSION_DISTANCE: 420,
+    SPOOL_MAX: 100,
+    THREAD_COST_PER_PX: 0.08,
+    SEAM_HIT_RADIUS: 26,
+    POINTS_PER_SEAM: 100,
+    PATTERN_COMPLETE_BONUS: 250,
+    THREAD_COLOR: '#ffb703',
+    THREAD_TENSION_COLOR: '#ff4d1a',
+    SEAM_ACTIVE_COLOR: '#ffd166',
+    SEAM_DONE_COLOR: '#7bdff2',
+  },
 });
