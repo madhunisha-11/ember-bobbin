@@ -5,7 +5,7 @@ import { CONFIG } from '../config.js';
  */
 export function renderHud(ctx, hudData) {
   const { WIDTH, HEIGHT } = CONFIG.CANVAS;
-  const { score, spool, spoolMax, stitchedCount, totalSeams, patternIndex } = hudData;
+  const { score, spool, spoolMax, stitchedCount, totalSeams, levelNumber } = hudData;
 
   ctx.save();
 
@@ -53,7 +53,7 @@ export function renderHud(ctx, hudData) {
   ctx.textAlign = 'right';
   ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
   ctx.font = '700 13px "Trebuchet MS", sans-serif';
-  ctx.fillText(`PATTERN #${patternIndex}`, WIDTH - 48, 24);
+  ctx.fillText(`LEVEL ${levelNumber || 1}`, WIDTH - 48, 24);
 
   ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
   ctx.font = '800 22px "Trebuchet MS", sans-serif';

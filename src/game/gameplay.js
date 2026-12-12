@@ -1,11 +1,11 @@
 import { CONFIG } from '../config.js';
 
 /**
- * Core Phase 2 gameplay:
- * - Blacksmith forge environment
+ * Phase 3 - Level 1 gameplay:
+ * - Single-screen Level 1 in the blacksmith forge environment
  * - Two-node bobbin mechanism with tensioned thread
- * - Keyboard (WASD / Arrows / Space) and mouse (drag / click) controls
- * - Seam patterns, collision detection, spool consumption, and scoring
+ * - Seam pattern completion objective with limited spool thread
+ * - Win/lose detection and level completion / restart controls
  */
 export function createGameplay() {
   const { WIDTH, HEIGHT } = CONFIG.CANVAS;
@@ -13,7 +13,7 @@ export function createGameplay() {
 
   let score = 0;
   let spool = GP.SPOOL_MAX;
-  let patternIndex = 1;
+  let levelStatus = 'playing'; // 'playing' | 'won' | 'lost'
   let draggedNode = null;
 
   const nodeA = {
@@ -30,7 +30,27 @@ export function createGameplay() {
     radius: GP.NODE_RADIUS,
   };
 
-  let seamPoints = generateSeamPattern(patternIndex);
+  const restartOverlayButton = {
+    x: WIDTH / 2 - 130,
+    y: HEIGHT * 0.58,
+    width: 260,
+    height: 56,
+    label: 'RESTART LEVEL',
+    isHovered: false,
+    isPressed: false,
+  };
+
+  const hudRestartButton = {
+    x: WIDTH - 148,
+    y: HEIGHT - 52,
+    width: 112,
+    height: 34,
+    label: 'RESTART',
+    isHovered: false,
+    isPressed: false,
+  };
+
+  let seamPoints = generateLevel1Pattern();
 
   // Ambient forge sparks
   const sparks = Array.from({ length: 24 }, () => ({
@@ -41,7 +61,7 @@ export function createGameplay() {
     alpha: 0.3 + Math.random() * 0.5,
   }));
 
-  function generateSeamPattern(index) {
+  function generateLevel1Pattern() {
     const cx = WIDTH / 2;
     const cy = HEIGHT * 0.48;
     const count = 5;
@@ -50,11 +70,23 @@ export function createGameplay() {
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
       const x = cx - 220 + t * 440;
-      const wave = Math.sin(t * Math.PI * 2 + index) * 75;
+      const wave = Math.sin(t * Math.PI * 2 + 1) * 75;
       const y = cy + wave;
       points.push({ x, y, stitched: false });
     }
     return points;
+  }
+
+  function resetLevel() {
+    score = 0;
+    spool = GP.SPOOL_MAX;
+    levelStatus = 'playing';
+    draggedNode = null;
+    nodeA.x = WIDTH * 0.36;
+    nodeA.y = HEIGHT * 0.56;
+    nodeB.x = WIDTH * 0.64;
+    nodeB.y = HEIGHT * 0.56;
+    seamPoints = generateLevel1Pattern();
   }
 
   function distance(a, b) {
@@ -93,7 +125,7 @@ export function createGameplay() {
   }
 
   function attemptStitch() {
-    if (spool <= 0) return;
+    if (levelStatus !== 'playing' || spool <= 0) return;
 
     const threadLen = distance(nodeA, nodeB);
     let stitchedAny = false;
@@ -115,9 +147,9 @@ export function createGameplay() {
 
     if (seamPoints.every((p) => p.stitched)) {
       score += GP.PATTERN_COMPLETE_BONUS;
-      patternIndex += 1;
-      spool = GP.SPOOL_MAX;
-      seamPoints = generateSeamPattern(patternIndex);
+      levelStatus = 'won';
+    } else if (spool <= 0) {
+      levelStatus = 'lost';
     }
   }
 
@@ -129,6 +161,28 @@ export function createGameplay() {
         s.y = HEIGHT + 10;
         s.x = Math.random() * WIDTH;
       }
+    }
+
+    const { mouse } = input;
+
+    // Handle Level 1 Win / Lose overlay state
+    if (levelStatus !== 'playing') {
+      restartOverlayButton.isHovered = input.isPointInRect(mouse.x, mouse.y, restartOverlayButton);
+      restartOverlayButton.isPressed = restartOverlayButton.isHovered && mouse.isDown;
+      canvas.style.cursor = restartOverlayButton.isHovered ? 'pointer' : 'default';
+
+      if ((restartOverlayButton.isHovered && mouse.justReleased) || input.isKeyDown('KeyR')) {
+        resetLevel();
+      }
+      return;
+    }
+
+    // HUD Restart button
+    hudRestartButton.isHovered = input.isPointInRect(mouse.x, mouse.y, hudRestartButton);
+    hudRestartButton.isPressed = hudRestartButton.isHovered && mouse.isDown;
+    if (hudRestartButton.isHovered && mouse.justReleased) {
+      resetLevel();
+      return;
     }
 
     // Keyboard movement: WASD for Node A, Arrow keys for Node B
@@ -156,8 +210,7 @@ export function createGameplay() {
     }
 
     // Mouse controls: drag either bobbin node
-    const { mouse } = input;
-    if (mouse.justPressed) {
+    if (mouse.justPressed && !hudRestartButton.isHovered) {
       if (Math.hypot(mouse.x - nodeA.x, mouse.y - nodeA.y) <= nodeA.radius + 10) {
         draggedNode = nodeA;
       } else if (Math.hypot(mouse.x - nodeB.x, mouse.y - nodeB.y) <= nodeB.radius + 10) {
@@ -189,7 +242,13 @@ export function createGameplay() {
     const hoveringNode =
       Math.hypot(mouse.x - nodeA.x, mouse.y - nodeA.y) <= nodeA.radius + 10 ||
       Math.hypot(mouse.x - nodeB.x, mouse.y - nodeB.y) <= nodeB.radius + 10;
-    canvas.style.cursor = draggedNode ? 'grabbing' : hoveringNode ? 'grab' : 'crosshair';
+    canvas.style.cursor = hudRestartButton.isHovered
+      ? 'pointer'
+      : draggedNode
+      ? 'grabbing'
+      : hoveringNode
+      ? 'grab'
+      : 'crosshair';
   }
 
   function render(ctx) {
@@ -198,6 +257,11 @@ export function createGameplay() {
     drawTensionedThread(ctx);
     drawBobbinNode(ctx, nodeA);
     drawBobbinNode(ctx, nodeB);
+    drawHudRestartButton(ctx);
+
+    if (levelStatus !== 'playing') {
+      drawLevelEndOverlay(ctx);
+    }
   }
 
   function drawForgeEnvironment(ctx) {
@@ -302,6 +366,86 @@ export function createGameplay() {
     ctx.restore();
   }
 
+  function drawButton(ctx, btn, fontSize = 18) {
+    ctx.save();
+    ctx.fillStyle = btn.isPressed
+      ? CONFIG.COLORS.BUTTON_BG_ACTIVE
+      : btn.isHovered
+      ? CONFIG.COLORS.BUTTON_BG_HOVER
+      : CONFIG.COLORS.BUTTON_BG;
+    ctx.strokeStyle = CONFIG.COLORS.BUTTON_BORDER;
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.roundRect(btn.x, btn.y, btn.width, btn.height, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = `700 ${fontSize}px "Trebuchet MS", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(btn.label, btn.x + btn.width / 2, btn.y + btn.height / 2);
+    ctx.restore();
+  }
+
+  function drawHudRestartButton(ctx) {
+    drawButton(ctx, hudRestartButton, 13);
+  }
+
+  function drawLevelEndOverlay(ctx) {
+    const isWin = levelStatus === 'won';
+    const stitchedCount = seamPoints.filter((p) => p.stitched).length;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(13, 9, 7, 0.78)';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Modal panel
+    const panelW = 500;
+    const panelH = 290;
+    const panelX = WIDTH / 2 - panelW / 2;
+    const panelY = HEIGHT / 2 - panelH / 2 - 10;
+
+    ctx.fillStyle = '#1b130f';
+    ctx.strokeStyle = isWin ? CONFIG.COLORS.EMBER_BRIGHT : '#e63946';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(panelX, panelY, panelW, panelH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Title
+    ctx.fillStyle = isWin ? CONFIG.COLORS.EMBER_BRIGHT : '#ff6b6b';
+    ctx.font = '800 32px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(isWin ? 'LEVEL 1 COMPLETE!' : 'OUT OF THREAD', WIDTH / 2, panelY + 62);
+
+    // Summary
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = '600 18px "Trebuchet MS", sans-serif';
+    ctx.fillText(
+      isWin
+        ? `All ${seamPoints.length} seams stitched • Score: ${score}`
+        : `Stitched ${stitchedCount} / ${seamPoints.length} seams • Score: ${score}`,
+      WIDTH / 2,
+      panelY + 112
+    );
+
+    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+    ctx.font = '600 14px "Trebuchet MS", sans-serif';
+    ctx.fillText(
+      isWin
+        ? `Spool remaining: ${Math.round((spool / GP.SPOOL_MAX) * 100)}%`
+        : 'Conserve thread by keeping bobbins closer to each seam.',
+      WIDTH / 2,
+      panelY + 144
+    );
+
+    drawButton(ctx, restartOverlayButton, 18);
+    ctx.restore();
+  }
+
   function getHudData() {
     const stitchedCount = seamPoints.filter((p) => p.stitched).length;
     return {
@@ -310,7 +454,8 @@ export function createGameplay() {
       spoolMax: GP.SPOOL_MAX,
       stitchedCount,
       totalSeams: seamPoints.length,
-      patternIndex,
+      levelNumber: 1,
+      levelStatus,
     };
   }
 
