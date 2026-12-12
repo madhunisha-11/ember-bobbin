@@ -168,6 +168,22 @@ export function createGameplay({ onReturnHome, sound } = {}) {
     return points;
   }
 
+  function generateLevel5Pattern() {
+    const cx = WIDTH / 2;
+    const cy = HEIGHT * 0.48;
+    const count = 14;
+    const points = [];
+
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const x = cx - 380 + t * 760;
+      const wave = (i % 2 === 0 ? -1 : 1) * 110 + Math.sin(t * Math.PI * 6) * 26;
+      const y = cy + wave;
+      points.push({ x, y, stitched: false });
+    }
+    return points;
+  }
+
   function createCharcoalDrafts(levelNum) {
     if (levelNum === 2) {
       return [
@@ -184,12 +200,22 @@ export function createGameplay({ onReturnHome, sound } = {}) {
         { x: WIDTH * 0.6, y: 380, vx: -95, vy: 90, radius: 19 },
       ];
     }
+    if (levelNum === 4) {
+      return [
+        { x: 220, y: 230, vx: 138, vy: 58, radius: 21 },
+        { x: WIDTH - 220, y: 470, vx: -142, vy: -60, radius: 21 },
+        { x: WIDTH * 0.35, y: 330, vx: 108, vy: -108, radius: 20 },
+        { x: WIDTH * 0.65, y: 390, vx: -112, vy: 105, radius: 20 },
+        { x: WIDTH * 0.5, y: 260, vx: 125, vy: 82, radius: 19 },
+      ];
+    }
     return [
-      { x: 220, y: 230, vx: 138, vy: 58, radius: 21 },
-      { x: WIDTH - 220, y: 470, vx: -142, vy: -60, radius: 21 },
-      { x: WIDTH * 0.35, y: 330, vx: 108, vy: -108, radius: 20 },
-      { x: WIDTH * 0.65, y: 390, vx: -112, vy: 105, radius: 20 },
-      { x: WIDTH * 0.5, y: 260, vx: 125, vy: 82, radius: 19 },
+      { x: 200, y: 220, vx: 148, vy: 64, radius: 21 },
+      { x: WIDTH - 200, y: 480, vx: -152, vy: -66, radius: 21 },
+      { x: WIDTH * 0.32, y: 320, vx: 118, vy: -115, radius: 20 },
+      { x: WIDTH * 0.68, y: 400, vx: -122, vy: 112, radius: 20 },
+      { x: WIDTH * 0.5, y: 250, vx: 135, vy: 88, radius: 19 },
+      { x: WIDTH * 0.5, y: 460, vx: -135, vy: -88, radius: 19 },
     ];
   }
 
@@ -208,7 +234,7 @@ export function createGameplay({ onReturnHome, sound } = {}) {
     } else {
       levelStartScore = score;
     }
-    spool = levelNum === 4 ? 85 : GP.SPOOL_MAX;
+    spool = levelNum === 5 ? 75 : levelNum === 4 ? 85 : GP.SPOOL_MAX;
     levelStatus = 'playing';
     loseReason = '';
     draggedNode = null;
@@ -234,7 +260,7 @@ export function createGameplay({ onReturnHome, sound } = {}) {
       );
       charcoalDrafts = createCharcoalDrafts(currentLevel);
       seamPoints = currentLevel === 2 ? generateLevel2Pattern() : generateLevel3Pattern();
-    } else {
+    } else if (currentLevel === 4) {
       nodes.length = 0;
       nodes.push(
         { id: 'A', x: WIDTH * 0.22, y: HEIGHT * 0.52, radius: GP.NODE_RADIUS },
@@ -244,6 +270,17 @@ export function createGameplay({ onReturnHome, sound } = {}) {
       );
       charcoalDrafts = createCharcoalDrafts(4);
       seamPoints = generateLevel4Pattern();
+    } else {
+      nodes.length = 0;
+      nodes.push(
+        { id: 'A', x: WIDTH * 0.18, y: HEIGHT * 0.52, radius: GP.NODE_RADIUS },
+        { id: 'B', x: WIDTH * 0.34, y: HEIGHT * 0.4, radius: GP.NODE_RADIUS },
+        { id: 'C', x: WIDTH * 0.5, y: HEIGHT * 0.56, radius: GP.NODE_RADIUS },
+        { id: 'D', x: WIDTH * 0.66, y: HEIGHT * 0.4, radius: GP.NODE_RADIUS },
+        { id: 'E', x: WIDTH * 0.82, y: HEIGHT * 0.52, radius: GP.NODE_RADIUS }
+      );
+      charcoalDrafts = createCharcoalDrafts(5);
+      seamPoints = generateLevel5Pattern();
     }
   }
 
@@ -349,8 +386,9 @@ export function createGameplay({ onReturnHome, sound } = {}) {
 
       if (currentLevel >= 2) {
         stitchActivations += 1;
-        if (currentLevel === 4) {
-          if (Math.random() < 0.6) {
+        if (currentLevel >= 4) {
+          const reversalChance = currentLevel === 5 ? 0.7 : 0.6;
+          if (Math.random() < reversalChance) {
             conveyorDir *= -1;
           }
         } else {
@@ -407,7 +445,8 @@ export function createGameplay({ onReturnHome, sound } = {}) {
 
     // Handle Level Win / Lose overlay state
     if (levelStatus !== 'playing') {
-      const showNext = currentLevel < 4 && levelStatus === 'won';
+      const showNext = currentLevel < 5 && levelStatus === 'won';
+      restartOverlayButton.label = currentLevel === 5 && levelStatus === 'won' ? 'REPLAY' : 'RESTART LEVEL';
       restartOverlayButton.x = showNext ? WIDTH / 2 + 20 : WIDTH / 2 - 130;
 
       restartOverlayButton.isHovered = input.isPointInRect(mouse.x, mouse.y, restartOverlayButton);
@@ -470,6 +509,7 @@ export function createGameplay({ onReturnHome, sound } = {}) {
       ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
       ['KeyI', 'KeyK', 'KeyJ', 'KeyL'],
       ['KeyT', 'KeyG', 'KeyF', 'KeyH'],
+      ['KeyU', 'KeyM', 'KeyB', 'KeyN'],
     ];
 
     for (let i = 0; i < nodes.length; i++) {
