@@ -441,7 +441,7 @@ export function createGameplay({ onReturnHome, sound } = {}) {
     }
 
     if (transitionAlpha > 0) {
-      transitionAlpha = Math.max(0, transitionAlpha - dt * 1.8);
+      transitionAlpha = Math.max(0, transitionAlpha - dt * 1.4);
     }
 
     const { mouse } = input;

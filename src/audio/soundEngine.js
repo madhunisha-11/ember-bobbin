@@ -26,7 +26,7 @@ export function createSoundEngine() {
     musicStarted = true;
 
     musicGain = audio.createGain();
-    musicGain.gain.value = 0.06;
+    musicGain.gain.value = 0.045;
     musicGain.connect(audio.destination);
 
     // Warm low forge drone (two detuned oscillators through a lowpass filter)
