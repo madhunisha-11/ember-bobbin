@@ -64,7 +64,7 @@ export function renderHud(ctx, hudData) {
   ctx.fillStyle = 'rgba(184, 159, 138, 0.75)';
   ctx.font = '600 14px "Trebuchet MS", sans-serif';
   ctx.fillText(
-    levelNumber === 2
+    levelNumber >= 2
       ? 'Controls: Drag Bobbins or WASD / Arrows / IJKL • Space / Click to Stitch'
       : 'Controls: Drag Bobbins (Mouse) or WASD / Arrow Keys • Space / Click to Stitch',
     WIDTH / 2,

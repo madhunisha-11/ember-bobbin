@@ -136,11 +136,35 @@ export function createGameplay({ onReturnHome, sound } = {}) {
     return points;
   }
 
-  function createCharcoalDrafts() {
+  function generateLevel3Pattern() {
+    const cx = WIDTH / 2;
+    const cy = HEIGHT * 0.48;
+    const count = 10;
+    const points = [];
+
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const x = cx - 350 + t * 700;
+      const wave = (i % 2 === 0 ? -1 : 1) * 100 + Math.cos(t * Math.PI * 4) * 30;
+      const y = cy + wave;
+      points.push({ x, y, stitched: false });
+    }
+    return points;
+  }
+
+  function createCharcoalDrafts(levelNum) {
+    if (levelNum === 2) {
+      return [
+        { x: 260, y: 252, vx: 105, vy: 38, radius: 20 },
+        { x: WIDTH - 260, y: 452, vx: -110, vy: -45, radius: 20 },
+        { x: WIDTH / 2, y: 350, vx: 75, vy: -85, radius: 18 },
+      ];
+    }
     return [
-      { x: 260, y: 252, vx: 105, vy: 38, radius: 20 },
-      { x: WIDTH - 260, y: 452, vx: -110, vy: -45, radius: 20 },
-      { x: WIDTH / 2, y: 350, vx: 75, vy: -85, radius: 18 },
+      { x: 240, y: 240, vx: 120, vy: 48, radius: 20 },
+      { x: WIDTH - 240, y: 460, vx: -125, vy: -52, radius: 20 },
+      { x: WIDTH * 0.4, y: 340, vx: 90, vy: -95, radius: 19 },
+      { x: WIDTH * 0.6, y: 380, vx: -95, vy: 90, radius: 19 },
     ];
   }
 
@@ -183,8 +207,8 @@ export function createGameplay({ onReturnHome, sound } = {}) {
         { id: 'B', x: WIDTH * 0.5, y: HEIGHT * 0.44, radius: GP.NODE_RADIUS },
         { id: 'C', x: WIDTH * 0.72, y: HEIGHT * 0.52, radius: GP.NODE_RADIUS }
       );
-      charcoalDrafts = createCharcoalDrafts();
-      seamPoints = generateLevel2Pattern();
+      charcoalDrafts = createCharcoalDrafts(currentLevel);
+      seamPoints = currentLevel === 2 ? generateLevel2Pattern() : generateLevel3Pattern();
     }
   }
 
@@ -288,9 +312,10 @@ export function createGameplay({ onReturnHome, sound } = {}) {
         }
       }
 
-      if (currentLevel === 2) {
+      if (currentLevel >= 2) {
         stitchActivations += 1;
-        if (stitchActivations % 3 === 0) {
+        const reversalInterval = currentLevel === 3 ? 2 : 3;
+        if (stitchActivations % reversalInterval === 0) {
           conveyorDir *= -1;
         }
       }
@@ -341,7 +366,7 @@ export function createGameplay({ onReturnHome, sound } = {}) {
 
     // Handle Level Win / Lose overlay state
     if (levelStatus !== 'playing') {
-      const showNext = currentLevel === 1 && levelStatus === 'won';
+      const showNext = currentLevel < 3 && levelStatus === 'won';
       restartOverlayButton.x = showNext ? WIDTH / 2 + 20 : WIDTH / 2 - 130;
 
       restartOverlayButton.isHovered = input.isPointInRect(mouse.x, mouse.y, restartOverlayButton);
@@ -354,7 +379,7 @@ export function createGameplay({ onReturnHome, sound } = {}) {
         nextLevelButton.isHovered = input.isPointInRect(mouse.x, mouse.y, nextLevelButton);
         nextLevelButton.isPressed = nextLevelButton.isHovered && mouse.isDown;
         if (nextLevelButton.isHovered && mouse.justReleased) {
-          startLevel(2);
+          startLevel(currentLevel + 1);
           return;
         }
       } else {
