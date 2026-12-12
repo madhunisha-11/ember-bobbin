@@ -13,21 +13,35 @@ export function createGameplay() {
 
   let score = 0;
   let spool = GP.SPOOL_MAX;
+  let currentLevel = 1;
   let levelStatus = 'playing'; // 'playing' | 'won' | 'lost'
+  let loseReason = '';
   let draggedNode = null;
+  let stitchActivations = 0;
+  let conveyorDir = 1; // 1 = right, -1 = left
 
-  const nodeA = {
-    id: 'A',
-    x: WIDTH * 0.36,
-    y: HEIGHT * 0.56,
-    radius: GP.NODE_RADIUS,
-  };
+  const nodes = [
+    { id: 'A', x: WIDTH * 0.36, y: HEIGHT * 0.56, radius: GP.NODE_RADIUS },
+    { id: 'B', x: WIDTH * 0.64, y: HEIGHT * 0.56, radius: GP.NODE_RADIUS },
+  ];
 
-  const nodeB = {
-    id: 'B',
-    x: WIDTH * 0.64,
-    y: HEIGHT * 0.56,
-    radius: GP.NODE_RADIUS,
+  // Level 2 adjacent conveyor belts
+  const conveyors = [
+    { x: 180, y: 220, width: WIDTH - 360, height: 64, speed: 65, dirOffset: 1 },
+    { x: 180, y: 420, width: WIDTH - 360, height: 64, speed: 65, dirOffset: -1 },
+  ];
+
+  // Level 2 moving charcoal draft hazards
+  let charcoalDrafts = [];
+
+  const nextLevelButton = {
+    x: WIDTH / 2 - 270,
+    y: HEIGHT * 0.58,
+    width: 250,
+    height: 56,
+    label: 'NEXT LEVEL',
+    isHovered: false,
+    isPressed: false,
   };
 
   const restartOverlayButton = {
@@ -77,16 +91,63 @@ export function createGameplay() {
     return points;
   }
 
-  function resetLevel() {
-    score = 0;
+  function generateLevel2Pattern() {
+    const cx = WIDTH / 2;
+    const cy = HEIGHT * 0.48;
+    const count = 8;
+    const points = [];
+
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const x = cx - 330 + t * 660;
+      const wave = (i % 2 === 0 ? -1 : 1) * 105 + Math.sin(t * Math.PI * 3) * 35;
+      const y = cy + wave;
+      points.push({ x, y, stitched: false });
+    }
+    return points;
+  }
+
+  function createCharcoalDrafts() {
+    return [
+      { x: 260, y: 252, vx: 135, vy: 45, radius: 22 },
+      { x: WIDTH - 260, y: 452, vx: -145, vy: -55, radius: 22 },
+      { x: WIDTH / 2, y: 350, vx: 95, vy: -110, radius: 20 },
+    ];
+  }
+
+  function startLevel(levelNum) {
+    currentLevel = levelNum;
+    score = levelNum === 1 ? 0 : score;
     spool = GP.SPOOL_MAX;
     levelStatus = 'playing';
+    loseReason = '';
     draggedNode = null;
-    nodeA.x = WIDTH * 0.36;
-    nodeA.y = HEIGHT * 0.56;
-    nodeB.x = WIDTH * 0.64;
-    nodeB.y = HEIGHT * 0.56;
-    seamPoints = generateLevel1Pattern();
+    stitchActivations = 0;
+    conveyorDir = 1;
+
+    if (currentLevel === 1) {
+      nodes.length = 0;
+      nodes.push(
+        { id: 'A', x: WIDTH * 0.36, y: HEIGHT * 0.56, radius: GP.NODE_RADIUS },
+        { id: 'B', x: WIDTH * 0.64, y: HEIGHT * 0.56, radius: GP.NODE_RADIUS }
+      );
+      charcoalDrafts = [];
+      seamPoints = generateLevel1Pattern();
+    } else {
+      nodes.length = 0;
+      nodes.push(
+        { id: 'A', x: WIDTH * 0.28, y: HEIGHT * 0.52, radius: GP.NODE_RADIUS },
+        { id: 'B', x: WIDTH * 0.5, y: HEIGHT * 0.44, radius: GP.NODE_RADIUS },
+        { id: 'C', x: WIDTH * 0.72, y: HEIGHT * 0.52, radius: GP.NODE_RADIUS }
+      );
+      charcoalDrafts = createCharcoalDrafts();
+      seamPoints = generateLevel2Pattern();
+    }
+  }
+
+  function resetLevel() {
+    if (currentLevel === 1) score = 0;
+    startLevel(currentLevel);
   }
 
   function distance(a, b) {
@@ -124,31 +185,61 @@ export function createGameplay() {
     }
   }
 
+  function enforceChainTension(movedIndex) {
+    for (let i = movedIndex - 1; i >= 0; i--) {
+      enforceMaxTension(nodes[i], nodes[i + 1]);
+    }
+    for (let i = movedIndex + 1; i < nodes.length; i++) {
+      enforceMaxTension(nodes[i], nodes[i - 1]);
+    }
+  }
+
   function attemptStitch() {
     if (levelStatus !== 'playing' || spool <= 0) return;
 
-    const threadLen = distance(nodeA, nodeB);
-    let stitchedAny = false;
+    let totalThreadLen = 0;
+    for (let i = 0; i < nodes.length - 1; i++) {
+      totalThreadLen += distance(nodes[i], nodes[i + 1]);
+    }
 
+    let stitchedAny = false;
     for (const pt of seamPoints) {
       if (pt.stitched) continue;
-      const d = pointToSegmentDistance(pt.x, pt.y, nodeA.x, nodeA.y, nodeB.x, nodeB.y);
-      if (d <= GP.SEAM_HIT_RADIUS) {
-        pt.stitched = true;
-        score += GP.POINTS_PER_SEAM;
-        stitchedAny = true;
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const d = pointToSegmentDistance(
+          pt.x,
+          pt.y,
+          nodes[i].x,
+          nodes[i].y,
+          nodes[i + 1].x,
+          nodes[i + 1].y
+        );
+        if (d <= GP.SEAM_HIT_RADIUS) {
+          pt.stitched = true;
+          score += GP.POINTS_PER_SEAM;
+          stitchedAny = true;
+          break;
+        }
       }
     }
 
     if (stitchedAny) {
-      const cost = Math.max(4, threadLen * GP.THREAD_COST_PER_PX);
+      const cost = Math.max(4, (totalThreadLen / (nodes.length - 1)) * GP.THREAD_COST_PER_PX);
       spool = Math.max(0, spool - cost);
+    }
+
+    if (currentLevel === 2) {
+      stitchActivations += 1;
+      if (stitchActivations % 3 === 0) {
+        conveyorDir *= -1;
+      }
     }
 
     if (seamPoints.every((p) => p.stitched)) {
       score += GP.PATTERN_COMPLETE_BONUS;
       levelStatus = 'won';
     } else if (spool <= 0) {
+      loseReason = 'OUT OF THREAD';
       levelStatus = 'lost';
     }
   }
@@ -165,11 +256,28 @@ export function createGameplay() {
 
     const { mouse } = input;
 
-    // Handle Level 1 Win / Lose overlay state
+    // Handle Level Win / Lose overlay state
     if (levelStatus !== 'playing') {
+      const showNext = currentLevel === 1 && levelStatus === 'won';
+      restartOverlayButton.x = showNext ? WIDTH / 2 + 20 : WIDTH / 2 - 130;
+
       restartOverlayButton.isHovered = input.isPointInRect(mouse.x, mouse.y, restartOverlayButton);
       restartOverlayButton.isPressed = restartOverlayButton.isHovered && mouse.isDown;
-      canvas.style.cursor = restartOverlayButton.isHovered ? 'pointer' : 'default';
+
+      if (showNext) {
+        nextLevelButton.isHovered = input.isPointInRect(mouse.x, mouse.y, nextLevelButton);
+        nextLevelButton.isPressed = nextLevelButton.isHovered && mouse.isDown;
+        if (nextLevelButton.isHovered && mouse.justReleased) {
+          startLevel(2);
+          return;
+        }
+      } else {
+        nextLevelButton.isHovered = false;
+        nextLevelButton.isPressed = false;
+      }
+
+      canvas.style.cursor =
+        restartOverlayButton.isHovered || nextLevelButton.isHovered ? 'pointer' : 'default';
 
       if ((restartOverlayButton.isHovered && mouse.justReleased) || input.isKeyDown('KeyR')) {
         resetLevel();
@@ -185,36 +293,34 @@ export function createGameplay() {
       return;
     }
 
-    // Keyboard movement: WASD for Node A, Arrow keys for Node B
+    // Keyboard movement: WASD for Node A, Arrows for Node B, IJKL for Node C (Level 2)
     const speed = GP.NODE_MOVE_SPEED * dt;
-    let movedA = false;
-    let movedB = false;
+    const keySets = [
+      ['KeyW', 'KeyS', 'KeyA', 'KeyD'],
+      ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
+      ['KeyI', 'KeyK', 'KeyJ', 'KeyL'],
+    ];
 
-    if (input.isKeyDown('KeyW')) { nodeA.y -= speed; movedA = true; }
-    if (input.isKeyDown('KeyS')) { nodeA.y += speed; movedA = true; }
-    if (input.isKeyDown('KeyA')) { nodeA.x -= speed; movedA = true; }
-    if (input.isKeyDown('KeyD')) { nodeA.x += speed; movedA = true; }
-
-    if (input.isKeyDown('ArrowUp')) { nodeB.y -= speed; movedB = true; }
-    if (input.isKeyDown('ArrowDown')) { nodeB.y += speed; movedB = true; }
-    if (input.isKeyDown('ArrowLeft')) { nodeB.x -= speed; movedB = true; }
-    if (input.isKeyDown('ArrowRight')) { nodeB.x += speed; movedB = true; }
-
-    if (movedA) {
-      clampNode(nodeA);
-      enforceMaxTension(nodeA, nodeB);
-    }
-    if (movedB) {
-      clampNode(nodeB);
-      enforceMaxTension(nodeB, nodeA);
+    for (let i = 0; i < nodes.length; i++) {
+      const [up, down, left, right] = keySets[i];
+      let moved = false;
+      if (input.isKeyDown(up)) { nodes[i].y -= speed; moved = true; }
+      if (input.isKeyDown(down)) { nodes[i].y += speed; moved = true; }
+      if (input.isKeyDown(left)) { nodes[i].x -= speed; moved = true; }
+      if (input.isKeyDown(right)) { nodes[i].x += speed; moved = true; }
+      if (moved) {
+        clampNode(nodes[i]);
+        enforceChainTension(i);
+      }
     }
 
-    // Mouse controls: drag either bobbin node
+    // Mouse controls: drag any bobbin node
     if (mouse.justPressed && !hudRestartButton.isHovered) {
-      if (Math.hypot(mouse.x - nodeA.x, mouse.y - nodeA.y) <= nodeA.radius + 10) {
-        draggedNode = nodeA;
-      } else if (Math.hypot(mouse.x - nodeB.x, mouse.y - nodeB.y) <= nodeB.radius + 10) {
-        draggedNode = nodeB;
+      for (const node of nodes) {
+        if (Math.hypot(mouse.x - node.x, mouse.y - node.y) <= node.radius + 10) {
+          draggedNode = node;
+          break;
+        }
       }
     }
 
@@ -222,7 +328,7 @@ export function createGameplay() {
       draggedNode.x = mouse.x;
       draggedNode.y = mouse.y;
       clampNode(draggedNode);
-      enforceMaxTension(draggedNode, draggedNode === nodeA ? nodeB : nodeA);
+      enforceChainTension(nodes.indexOf(draggedNode));
     }
 
     if (mouse.justReleased) {
@@ -234,14 +340,48 @@ export function createGameplay() {
       }
     }
 
+    // Level 2: Adjacent conveyor belts & moving charcoal draft hazards
+    if (currentLevel === 2 && levelStatus === 'playing') {
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        for (const belt of conveyors) {
+          if (
+            n.x >= belt.x &&
+            n.x <= belt.x + belt.width &&
+            n.y >= belt.y &&
+            n.y <= belt.y + belt.height
+          ) {
+            n.x += belt.speed * conveyorDir * belt.dirOffset * dt;
+            clampNode(n);
+            enforceChainTension(i);
+          }
+        }
+      }
+
+      for (const draft of charcoalDrafts) {
+        draft.x += draft.vx * dt;
+        draft.y += draft.vy * dt;
+        if (draft.x < 80 || draft.x > WIDTH - 80) draft.vx *= -1;
+        if (draft.y < 120 || draft.y > HEIGHT - 90) draft.vy *= -1;
+
+        for (const n of nodes) {
+          if (distance(draft, n) < draft.radius + n.radius - 4) {
+            loseReason = 'CHARCOAL DRAFT HIT!';
+            levelStatus = 'lost';
+            break;
+          }
+        }
+      }
+    }
+
     // Keyboard stitch trigger (Space or Enter)
     if (input.isKeyDown('Space') || input.isKeyDown('Enter')) {
       attemptStitch();
     }
 
-    const hoveringNode =
-      Math.hypot(mouse.x - nodeA.x, mouse.y - nodeA.y) <= nodeA.radius + 10 ||
-      Math.hypot(mouse.x - nodeB.x, mouse.y - nodeB.y) <= nodeB.radius + 10;
+    const hoveringNode = nodes.some(
+      (n) => Math.hypot(mouse.x - n.x, mouse.y - n.y) <= n.radius + 10
+    );
     canvas.style.cursor = hudRestartButton.isHovered
       ? 'pointer'
       : draggedNode
@@ -253,10 +393,17 @@ export function createGameplay() {
 
   function render(ctx) {
     drawForgeEnvironment(ctx);
+    if (currentLevel === 2) {
+      drawConveyors(ctx);
+    }
     drawSeamPattern(ctx);
     drawTensionedThread(ctx);
-    drawBobbinNode(ctx, nodeA);
-    drawBobbinNode(ctx, nodeB);
+    for (const node of nodes) {
+      drawBobbinNode(ctx, node);
+    }
+    if (currentLevel === 2) {
+      drawCharcoalDrafts(ctx);
+    }
     drawHudRestartButton(ctx);
 
     if (levelStatus !== 'playing') {
@@ -323,20 +470,76 @@ export function createGameplay() {
     ctx.restore();
   }
 
-  function drawTensionedThread(ctx) {
-    const dist = distance(nodeA, nodeB);
-    const tensionRatio = Math.min(1, dist / GP.MAX_TENSION_DISTANCE);
-
+  function drawConveyors(ctx) {
     ctx.save();
-    ctx.strokeStyle = tensionRatio > 0.78 ? GP.THREAD_TENSION_COLOR : GP.THREAD_COLOR;
-    ctx.lineWidth = 4 - tensionRatio * 1.5;
-    ctx.shadowColor = ctx.strokeStyle;
-    ctx.shadowBlur = 12;
+    for (const belt of conveyors) {
+      ctx.fillStyle = 'rgba(42, 32, 28, 0.85)';
+      ctx.strokeStyle = 'rgba(200, 113, 55, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(belt.x, belt.y, belt.width, belt.height, 8);
+      ctx.fill();
+      ctx.stroke();
 
-    ctx.beginPath();
-    ctx.moveTo(nodeA.x, nodeA.y);
-    ctx.lineTo(nodeB.x, nodeB.y);
-    ctx.stroke();
+      const effectiveDir = conveyorDir * belt.dirOffset;
+      const chevron = effectiveDir > 0 ? '>>>' : '<<<';
+      ctx.fillStyle = 'rgba(255, 183, 3, 0.45)';
+      ctx.font = '700 18px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let x = belt.x + 80; x < belt.x + belt.width - 40; x += 140) {
+        ctx.fillText(chevron, x, belt.y + belt.height / 2);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawCharcoalDrafts(ctx) {
+    ctx.save();
+    for (const draft of charcoalDrafts) {
+      const grad = ctx.createRadialGradient(
+        draft.x,
+        draft.y,
+        4,
+        draft.x,
+        draft.y,
+        draft.radius + 6
+      );
+      grad.addColorStop(0, 'rgba(30, 24, 22, 0.95)');
+      grad.addColorStop(0.65, 'rgba(214, 63, 22, 0.7)');
+      grad.addColorStop(1, 'rgba(214, 63, 22, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(draft.x, draft.y, draft.radius + 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#ff4d1a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(draft.x, draft.y, draft.radius - 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawTensionedThread(ctx) {
+    ctx.save();
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const a = nodes[i];
+      const b = nodes[i + 1];
+      const dist = distance(a, b);
+      const tensionRatio = Math.min(1, dist / GP.MAX_TENSION_DISTANCE);
+
+      ctx.strokeStyle = tensionRatio > 0.78 ? GP.THREAD_TENSION_COLOR : GP.THREAD_COLOR;
+      ctx.lineWidth = 4 - tensionRatio * 1.5;
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = 12;
+
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -419,7 +622,11 @@ export function createGameplay() {
     ctx.fillStyle = isWin ? CONFIG.COLORS.EMBER_BRIGHT : '#ff6b6b';
     ctx.font = '800 32px "Trebuchet MS", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(isWin ? 'LEVEL 1 COMPLETE!' : 'OUT OF THREAD', WIDTH / 2, panelY + 62);
+    ctx.fillText(
+      isWin ? `LEVEL ${currentLevel} COMPLETE!` : loseReason || 'GAME OVER',
+      WIDTH / 2,
+      panelY + 62
+    );
 
     // Summary
     ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
@@ -437,11 +644,16 @@ export function createGameplay() {
     ctx.fillText(
       isWin
         ? `Spool remaining: ${Math.round((spool / GP.SPOOL_MAX) * 100)}%`
+        : loseReason === 'CHARCOAL DRAFT HIT!'
+        ? 'Avoid moving charcoal drafts while stitching.'
         : 'Conserve thread by keeping bobbins closer to each seam.',
       WIDTH / 2,
       panelY + 144
     );
 
+    if (currentLevel === 1 && isWin) {
+      drawButton(ctx, nextLevelButton, 18);
+    }
     drawButton(ctx, restartOverlayButton, 18);
     ctx.restore();
   }
@@ -454,7 +666,7 @@ export function createGameplay() {
       spoolMax: GP.SPOOL_MAX,
       stitchedCount,
       totalSeams: seamPoints.length,
-      levelNumber: 1,
+      levelNumber: currentLevel,
       levelStatus,
     };
   }
