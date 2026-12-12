@@ -883,10 +883,15 @@ export function createGameplay({ onReturnHome, sound } = {}) {
       ctx.fillStyle = '#1b130f';
       ctx.strokeStyle = isWin ? CONFIG.COLORS.EMBER_BRIGHT : '#e63946';
       ctx.lineWidth = 2.5;
+      if (isWin && currentLevel === 5) {
+        ctx.shadowColor = 'rgba(255, 209, 102, 0.45)';
+        ctx.shadowBlur = 22;
+      }
       ctx.beginPath();
       ctx.roundRect(panelX, panelY, panelW, panelH, 12);
       ctx.fill();
       ctx.stroke();
+      ctx.shadowBlur = 0;
 
       // Title
       ctx.fillStyle = isWin ? CONFIG.COLORS.EMBER_BRIGHT : '#ff6b6b';
