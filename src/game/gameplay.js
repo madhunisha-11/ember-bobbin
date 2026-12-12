@@ -7,7 +7,7 @@ import { CONFIG } from '../config.js';
  * - Seam pattern completion objective with limited spool thread
  * - Win/lose detection and level completion / restart controls
  */
-export function createGameplay({ onReturnHome } = {}) {
+export function createGameplay({ onReturnHome, sound } = {}) {
   const { WIDTH, HEIGHT } = CONFIG.CANVAS;
   const GP = CONFIG.GAMEPLAY;
 
@@ -22,6 +22,12 @@ export function createGameplay({ onReturnHome } = {}) {
   let conveyorDir = 1; // 1 = right, -1 = left
   let transitionAlpha = 0;
   let transitionLabel = '';
+  let bobbinAngle = 0;
+  let windingBoost = 0;
+  let conveyorAnimOffset = 0;
+  let hazardFlashAlpha = 0;
+  let animTime = 0;
+  const burstSparks = [];
 
   const nodes = [
     { id: 'A', x: WIDTH * 0.36, y: HEIGHT * 0.56, radius: GP.NODE_RADIUS },
@@ -264,6 +270,23 @@ export function createGameplay({ onReturnHome } = {}) {
     if (stitchedAny) {
       const cost = Math.max(4, (totalThreadLen / (nodes.length - 1)) * GP.THREAD_COST_PER_PX);
       spool = Math.max(0, spool - cost);
+      windingBoost = 1;
+      sound?.playWinding();
+      for (const pt of seamPoints) {
+        if (pt.stitched && burstSparks.length < 40) {
+          for (let k = 0; k < 4; k++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 40 + Math.random() * 90;
+            burstSparks.push({
+              x: pt.x,
+              y: pt.y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              life: 0.45,
+            });
+          }
+        }
+      }
     }
 
     if (currentLevel === 2) {
@@ -276,9 +299,11 @@ export function createGameplay({ onReturnHome } = {}) {
     if (seamPoints.every((p) => p.stitched)) {
       score += GP.PATTERN_COMPLETE_BONUS;
       levelStatus = 'won';
+      sound?.playCompletion();
     } else if (spool <= 0) {
       loseReason = 'OUT OF THREAD';
       levelStatus = 'lost';
+      sound?.playFailure();
     }
   }
 
@@ -290,6 +315,22 @@ export function createGameplay({ onReturnHome } = {}) {
         s.y = HEIGHT + 10;
         s.x = Math.random() * WIDTH;
       }
+    }
+
+    animTime += dt;
+    bobbinAngle += dt * (1.4 + windingBoost * 8);
+    windingBoost = Math.max(0, windingBoost - dt * 2.5);
+    conveyorAnimOffset = (conveyorAnimOffset + dt * 48) % 140;
+    if (hazardFlashAlpha > 0) {
+      hazardFlashAlpha = Math.max(0, hazardFlashAlpha - dt * 2.2);
+    }
+
+    for (let i = burstSparks.length - 1; i >= 0; i--) {
+      const b = burstSparks[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      if (b.life <= 0) burstSparks.splice(i, 1);
     }
 
     if (transitionAlpha > 0) {
@@ -482,7 +523,23 @@ export function createGameplay({ onReturnHome } = {}) {
         drawLevelEndOverlay(ctx);
       }
 
-      if (transitionAlpha > 0) {
+      animTime += dt;
+    bobbinAngle += dt * (1.4 + windingBoost * 8);
+    windingBoost = Math.max(0, windingBoost - dt * 2.5);
+    conveyorAnimOffset = (conveyorAnimOffset + dt * 48) % 140;
+    if (hazardFlashAlpha > 0) {
+      hazardFlashAlpha = Math.max(0, hazardFlashAlpha - dt * 2.2);
+    }
+
+    for (let i = burstSparks.length - 1; i >= 0; i--) {
+      const b = burstSparks[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      if (b.life <= 0) burstSparks.splice(i, 1);
+    }
+
+    if (transitionAlpha > 0) {
         ctx.save();
         ctx.fillStyle = `rgba(13, 9, 7, ${transitionAlpha * 0.85})`;
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -638,7 +695,22 @@ export function createGameplay({ onReturnHome } = {}) {
       ctx.strokeStyle = CONFIG.COLORS.COPPER_ACCENT;
       ctx.stroke();
 
-      // Inner glowing ember core
+      // Rotating winding spokes
+    ctx.save();
+    ctx.translate(node.x, node.y);
+    ctx.rotate(bobbinAngle);
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.45)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (node.radius * 0.55), Math.sin(a) * (node.radius * 0.55));
+      ctx.lineTo(-Math.cos(a) * (node.radius * 0.55), -Math.sin(a) * (node.radius * 0.55));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Inner glowing ember core
       ctx.beginPath();
       ctx.arc(node.x, node.y, node.radius * 0.45, 0, Math.PI * 2);
       ctx.fillStyle = CONFIG.COLORS.EMBER_CORE;

@@ -1,3 +1,4 @@
+import { createSoundEngine } from './audio/soundEngine.js';
 import { createGameplay } from './game/gameplay.js';
 import { createInputManager } from './input.js';
 import { createRenderer } from './renderer.js';
@@ -16,8 +17,10 @@ function initGame() {
 
   const renderer = createRenderer(canvas);
   const input = createInputManager(canvas);
+  const sound = createSoundEngine();
   const gameState = createGameState();
   const gameplay = createGameplay({
+    sound,
     onReturnHome: () => {
       gameState.set(GAME_STATES.HOME);
     },
@@ -25,6 +28,7 @@ function initGame() {
 
   const homeScreen = createHomeScreen({
     onStartGame: () => {
+      sound.startMusic();
       gameplay.startNewGame();
       gameState.set(GAME_STATES.PLAYING);
     },
