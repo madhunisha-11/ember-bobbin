@@ -434,7 +434,10 @@ export function createGameplay({ onReturnHome, sound } = {}) {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.life -= dt;
-      if (b.life <= 0) burstSparks.splice(i, 1);
+      if (b.life <= 0) {
+        burstSparks[i] = burstSparks[burstSparks.length - 1];
+        burstSparks.pop();
+      }
     }
 
     if (transitionAlpha > 0) {
@@ -643,7 +646,10 @@ export function createGameplay({ onReturnHome, sound } = {}) {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.life -= dt;
-      if (b.life <= 0) burstSparks.splice(i, 1);
+      if (b.life <= 0) {
+        burstSparks[i] = burstSparks[burstSparks.length - 1];
+        burstSparks.pop();
+      }
     }
 
     if (transitionAlpha > 0) {
@@ -931,7 +937,10 @@ export function createGameplay({ onReturnHome, sound } = {}) {
     }
 
     function getHudData() {
-      const stitchedCount = seamPoints.filter((p) => p.stitched).length;
+      let stitchedCount = 0;
+      for (let i = 0; i < seamPoints.length; i++) {
+        if (seamPoints[i].stitched) stitchedCount++;
+      }
       const spoolMax = currentLevel === 5 ? 75 : currentLevel === 4 ? 85 : GP.SPOOL_MAX;
       return {
         score,
