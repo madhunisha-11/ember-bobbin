@@ -887,7 +887,11 @@ export function createGameplay({ onReturnHome, sound } = {}) {
       ctx.font = '800 32px "Trebuchet MS", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(
-        isWin ? `LEVEL ${currentLevel} COMPLETE!` : loseReason || 'GAME OVER',
+        isWin
+          ? currentLevel === 5
+            ? 'GRAND VICTORY!'
+            : `LEVEL ${currentLevel} COMPLETE!`
+          : loseReason || 'GAME OVER',
         WIDTH / 2,
         panelY + 62
       );
@@ -903,11 +907,14 @@ export function createGameplay({ onReturnHome, sound } = {}) {
         panelY + 112
       );
 
+      const maxSpool = currentLevel === 5 ? 75 : currentLevel === 4 ? 85 : GP.SPOOL_MAX;
       ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
       ctx.font = '600 14px "Trebuchet MS", sans-serif';
       ctx.fillText(
         isWin
-          ? `Spool remaining: ${Math.round((spool / GP.SPOOL_MAX) * 100)}%`
+          ? currentLevel === 5
+            ? `Final Challenge Complete • Spool remaining: ${Math.round((spool / maxSpool) * 100)}%`
+            : `Spool remaining: ${Math.round((spool / maxSpool) * 100)}%`
           : loseReason === 'CHARCOAL DRAFT HIT!'
             ? 'Avoid moving charcoal drafts while stitching.'
             : 'Conserve thread by keeping bobbins closer to each seam.',
@@ -915,7 +922,7 @@ export function createGameplay({ onReturnHome, sound } = {}) {
         panelY + 144
       );
 
-      if (currentLevel === 1 && isWin) {
+      if (currentLevel < 5 && isWin) {
         drawButton(ctx, nextLevelButton, 18);
       }
       drawButton(ctx, restartOverlayButton, 18);
@@ -925,10 +932,11 @@ export function createGameplay({ onReturnHome, sound } = {}) {
 
     function getHudData() {
       const stitchedCount = seamPoints.filter((p) => p.stitched).length;
+      const spoolMax = currentLevel === 5 ? 75 : currentLevel === 4 ? 85 : GP.SPOOL_MAX;
       return {
         score,
         spool,
-        spoolMax: GP.SPOOL_MAX,
+        spoolMax,
         stitchedCount,
         totalSeams: seamPoints.length,
         levelNumber: currentLevel,
