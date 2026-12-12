@@ -17,10 +17,15 @@ function initGame() {
   const renderer = createRenderer(canvas);
   const input = createInputManager(canvas);
   const gameState = createGameState();
-  const gameplay = createGameplay();
+  const gameplay = createGameplay({
+    onReturnHome: () => {
+      gameState.set(GAME_STATES.HOME);
+    },
+  });
 
   const homeScreen = createHomeScreen({
     onStartGame: () => {
+      gameplay.startNewGame();
       gameState.set(GAME_STATES.PLAYING);
     },
   });
