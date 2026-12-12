@@ -47,10 +47,10 @@ export const CONFIG = Object.freeze({
   // Phase 2: Core gameplay configuration
   GAMEPLAY: {
     NODE_RADIUS: 22,
-    NODE_MOVE_SPEED: 340,
+    NODE_MOVE_SPEED: 360,
     MAX_TENSION_DISTANCE: 420,
     SPOOL_MAX: 100,
-    THREAD_COST_PER_PX: 0.08,
+    THREAD_COST_PER_PX: 0.06,
     SEAM_HIT_RADIUS: 26,
     POINTS_PER_SEAM: 100,
     PATTERN_COMPLETE_BONUS: 250,

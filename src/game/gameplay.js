@@ -36,8 +36,8 @@ export function createGameplay({ onReturnHome, sound } = {}) {
 
   // Level 2 adjacent conveyor belts
   const conveyors = [
-    { x: 180, y: 220, width: WIDTH - 360, height: 64, speed: 65, dirOffset: 1 },
-    { x: 180, y: 420, width: WIDTH - 360, height: 64, speed: 65, dirOffset: -1 },
+    { x: 180, y: 220, width: WIDTH - 360, height: 64, speed: 52, dirOffset: 1 },
+    { x: 180, y: 420, width: WIDTH - 360, height: 64, speed: 52, dirOffset: -1 },
   ];
 
   // Level 2 moving charcoal draft hazards
@@ -128,8 +128,8 @@ export function createGameplay({ onReturnHome, sound } = {}) {
 
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
-      const x = cx - 330 + t * 660;
-      const wave = (i % 2 === 0 ? -1 : 1) * 105 + Math.sin(t * Math.PI * 3) * 35;
+      const x = cx - 320 + t * 640;
+      const wave = (i % 2 === 0 ? -1 : 1) * 90 + Math.sin(t * Math.PI * 3) * 25;
       const y = cy + wave;
       points.push({ x, y, stitched: false });
     }
@@ -138,9 +138,9 @@ export function createGameplay({ onReturnHome, sound } = {}) {
 
   function createCharcoalDrafts() {
     return [
-      { x: 260, y: 252, vx: 135, vy: 45, radius: 22 },
-      { x: WIDTH - 260, y: 452, vx: -145, vy: -55, radius: 22 },
-      { x: WIDTH / 2, y: 350, vx: 95, vy: -110, radius: 20 },
+      { x: 260, y: 252, vx: 105, vy: 38, radius: 20 },
+      { x: WIDTH - 260, y: 452, vx: -110, vy: -45, radius: 20 },
+      { x: WIDTH / 2, y: 350, vx: 75, vy: -85, radius: 18 },
     ];
   }
 
@@ -268,7 +268,7 @@ export function createGameplay({ onReturnHome, sound } = {}) {
     }
 
     if (stitchedAny) {
-      const cost = Math.max(4, (totalThreadLen / (nodes.length - 1)) * GP.THREAD_COST_PER_PX);
+      const cost = Math.max(3, (totalThreadLen / (nodes.length - 1)) * GP.THREAD_COST_PER_PX);
       spool = Math.max(0, spool - cost);
       windingBoost = 1;
       sound?.playWinding();
