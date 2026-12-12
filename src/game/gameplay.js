@@ -287,12 +287,12 @@ export function createGameplay({ onReturnHome, sound } = {}) {
           }
         }
       }
-    }
 
-    if (currentLevel === 2) {
-      stitchActivations += 1;
-      if (stitchActivations % 3 === 0) {
-        conveyorDir *= -1;
+      if (currentLevel === 2) {
+        stitchActivations += 1;
+        if (stitchActivations % 3 === 0) {
+          conveyorDir *= -1;
+        }
       }
     }
 
